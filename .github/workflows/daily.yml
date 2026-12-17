@@ -1,0 +1,42 @@
+name: daily-tulip-update
+
+on:
+  schedule:
+    - cron: '20 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tulip-daily
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Update Tulip Indicator history
+        run: python3 scripts/daily_update.py --history history/ti_history_v2.csv
+
+      - name: Commit and push CSV update
+        run: |
+          if git diff --quiet -- history/ti_history_v2.csv; then
+            echo "no CSV change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history/ti_history_v2.csv
+          git commit -m "data: 每日更新 TI（FRED 兩項，其餘沿用）"
+          git push origin HEAD:main
